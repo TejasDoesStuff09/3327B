@@ -62,14 +62,6 @@ std::vector<Segment> constructFieldMap(double sensorHeight);
 //           return best;          when there's a hit
 std::optional<double> expectedDistance(const Pose& p, const SensorModel& sensor);
 
-//trig helper methods so there's less clutter
-inline const double cosine(const double theta) {
-    return std::cos(theta);
-}
-inline const double sine(const double theta) {
-    return std::sin(theta);
-}
-
 //----------------------------------------------------------------------------------------------------------
 //EKF STUFF
 //----------------------------------------------------------------------------------------------------------
@@ -80,7 +72,7 @@ struct Matrix3 {
 };
 
 // function to create a 3x3 matrix with a,b,c down diagonal and zeros everywhere else
-Matrix3 diagonalMatrix(double a,double b,double c);
+Matrix3 diagonalMatrix3(double a,double b,double c);
 
 // u_t: what the odometry says the robot did since the last timestep
 struct Motion {
@@ -97,7 +89,7 @@ double wrapAngle(double angle);
 //  This function returns variance R, of the bell curve
 //  It is modeled on the sensor's range as well as map error itself(field measurement tolerance)
 
-double measurmentNoise(double expectedInches);
+double measurementNoise(double expectedInches);
 
 //---------------------------------------------------------------------------
 // p(x_t | x_t-1, u_t): the motion model
@@ -166,7 +158,6 @@ double thetaToHeading(double thetaRadians);
 // change in IMU turn (degrees, clockwise = positive) -> our dTheta (radians, counter-clockwise = positive)
 double imuTurnToDTheta(double turnDegreesClockwise);
 
-
 //trig helper methods so there's less clutter
 inline const double cosine(const double theta) {
     return std::cos(theta);
@@ -174,4 +165,3 @@ inline const double cosine(const double theta) {
 inline const double sine(const double theta) {
     return std::sin(theta);
 }
-

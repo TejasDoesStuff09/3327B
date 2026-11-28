@@ -1,4 +1,9 @@
 #include "ekf.hpp"
+#include <numbers>
+
+// [CLAUDE] defined further down; declared here so constructFieldMap can call them
+static std::vector<Segment> centerGoalAtHeight(double sensorHeight);
+static std::vector<Segment> loaderSegments();
 
 std::vector<Segment> constructPolygon(const std::vector<Point>& corners) {
     int numCorners = corners.size();
@@ -15,16 +20,28 @@ std::vector<Segment> constructPolygon(const std::vector<Point>& corners) {
 }
 
 std::vector<Segment> constructFieldMap(double sensorHeight) {
-    
-    if (sensorHeight>8.77) {
-        return constructPolygon({{-70.2,70.2},{70.2,70.2},{70.2,-70.2},{-70.2,-70.2}}); //wall and loaders only
+
+    // [CLAUDE EDIT] your wall polygon now sits above the if, so both branches share it
+    std::vector<Segment> map = constructPolygon({{-70.2,70.2},{70.2,70.2},{70.2,-70.2},{-70.2,-70.2}}); //wall and loaders only
         //use only the points at the edges of the field
         // see the field diagrams in the vex manual for field/coordinate orientation
         //REMINDER TO MEASURE THAT PART OF THE FIELD
+
+    if (sensorHeight>8.77) {
+        // [CLAUDE] nothing extra to add: the beam passes over the center goal
     }
     else {
         //including middle goal
+        // [CLAUDE] your branch was empty. This adds the center goal, as wide as it is at the sensor's height.
+        std::vector<Segment> goal = centerGoalAtHeight(sensorHeight);
+        map.insert(map.end(), goal.begin(), goal.end());
     }
+
+    // [CLAUDE] the loaders are tall, so they go in every map (empty until you paste your corners)
+    std::vector<Segment> loaders = loaderSegments();
+    map.insert(map.end(), loaders.begin(), loaders.end());
+
+    return map;
 }
 
 const Pose projectToField(const Pose& s,const double theta) {
@@ -52,7 +69,7 @@ std::optional<double> expectedDistance(const Pose& p, const SensorModel& s) {
     Pose sensorPose = p + projectToField(sensor,p.theta); //position of sensor w.r.t the field
     // sensorPose.x and .y are the sensor's position. sensorPose.theta is the direction the beam points.
 
-   
+    // ---------------------- everything below is [CLAUDE] ----------------------
 
     // The beam is a ray: (sensor position) + t * (direction), with t >= 0.
     // direction has length 1, so t is the distance in inches.
@@ -102,7 +119,7 @@ std::optional<double> expectedDistance(const Pose& p, const SensorModel& s) {
 
 
 // ===========================================================================
-// NUMBERS WE MAY WANT TO CHANGE
+// NUMBERS YOU MAY WANT TO CHANGE
 // Everything below uses these names, so change them here and nowhere else.
 // Numbers marked GUESS were not measured. Tune them on the robot.
 // ===========================================================================
@@ -455,6 +472,3 @@ double imuTurnToDTheta(double turnDegreesClockwise) {
     // clockwise is the opposite direction from our theta, so the sign flips
     return -turnDegreesClockwise * kPi / 180.0;
 }
-
-
-
