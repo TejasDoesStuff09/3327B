@@ -1,3 +1,5 @@
+#include "lemlib/api.hpp"
+
 #include "recorder.hpp"
 #include "pros/rtos.hpp"
 #include <cstdio>
