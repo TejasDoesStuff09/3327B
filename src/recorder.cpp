@@ -8,8 +8,8 @@
 constexpr int SAMPLE_INTERVAL_MS=10;
 
 void Recorder::setVoltage(double voltage){ //in millivolts
-    leftMotors.move_voltage(voltage);
-    rightMotors.move_voltage(voltage);
+    left_motor_group.move_voltage(voltage);
+    right_motor_group.move_voltage(voltage);
 }
 
 FieldPoint Recorder::getCurrentPosition(){
