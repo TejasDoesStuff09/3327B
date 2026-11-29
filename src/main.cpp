@@ -164,7 +164,10 @@ void opcontrol() {
 		
         session::tick(controller, leftY, rightX);
 
+		//printing is here
 		pros::lcd::print(0, "Robot is running");
+
+		//pros::lcd::print(0, "Robot is running");
 		
         // delay to save resources
         pros::delay(10);
