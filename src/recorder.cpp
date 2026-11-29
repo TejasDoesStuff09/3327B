@@ -28,12 +28,14 @@ double Recorder::getVelocity(){
     FieldPoint currPosition=getCurrentPosition();
     uint32_t currTime=pros::millis();
 
-    double distance=std::sqrt((currPosition.x-prevPosition.x)*(currPosition.x-prevPosition.x) + (currPosition.y-prevPosition.y)*(currPosition.y-prevPosition.y))
+    double distance=std::sqrt((currPosition.x-prevPosition.x)*(currPosition.x-prevPosition.x) + (currPosition.y-prevPosition.y)*(currPosition.y-prevPosition.y));
 
-    double positionDiff=currPosition-prevPosition;
-    double timeDiff=currTime-prevTime;
-    
-    double velocity=positionDiff/timeDiff;
+    double timeDiff=(currTime-prevTime)/1000.0; //to get it in seconds
+
+    double velocity= (time>0) ? distance / timeDiff : 0.0;
+
+    prevPosition=currPosition;
+    prevTime=currTime;
 
     return velocity;
     
