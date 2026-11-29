@@ -9,7 +9,7 @@ constexpr int SAMPLE_INTERVAL_MS=10;
 
 void Recorder::setVoltage(double voltage){ //in millivolts
     leftMotors.move_voltage(voltage);
-    leftMotors.move_voltage(voltage);
+    rightMotors.move_voltage(voltage);
 }
 
 FieldPoint Recorder::getCurrentPosition(){
@@ -32,24 +32,13 @@ double Recorder::getVelocity(){
 
     double timeDiff=(currTime-prevTime)/1000.0; //to get it in seconds
 
-    double velocity= (time>0) ? distance / timeDiff : 0.0;
+    double velocity= (timeDiff>0) ? distance / timeDiff : 0.0; //gives magnitude only
 
     prevPosition=currPosition;
     prevTime=currTime;
 
     return velocity;
     
-}
-
-//constructor
-Recorder::Recorder(
-    std::function<void(double)> setVoltage,
-    std::function<double()> getVelocity,
-    std::function<FieldPoint()> getCurrentPosition
-) {
-    this->setVoltage=setVoltage;
-    this->getVelocity=getVelocity;
-    this->getCurrentPosition=getCurrentPosition;
 }
 
 //record one sample
