@@ -4,6 +4,10 @@
 #include <cmath>
 #include <cstdint>
 
+extern pros::MotorGroup left_motor_group;
+extern pros::MotorGroup right_motor_group;
+extern lemlib::Chassis chassis;
+
 //sampling interval=10 milliseconds
 constexpr int SAMPLE_INTERVAL_MS=10;
 
