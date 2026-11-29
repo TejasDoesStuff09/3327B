@@ -7,6 +7,38 @@
 //sampling interval=10 milliseconds
 constexpr int SAMPLE_INTERVAL_MS=10;
 
+void Recorder::setVoltage(double voltage){ //in millivolts
+    leftMotors.move_voltage(voltage);
+    leftMotors.move_voltage(voltage);
+}
+
+FieldPoint Recorder::getCurrentPosition(){
+
+    lemlib::Pose pose=chassis.getPose();
+    
+    return FieldPoint{
+        pose.x,pose.y,pose.theta
+    };
+}
+
+double Recorder::getVelocity(){
+    static FieldPoint prevPosition=getCurrentPosition();
+    static uint32_t prevTime=pros::millis();
+
+    FieldPoint currPosition=getCurrentPosition();
+    uint32_t currTime=pros::millis();
+
+    double distance=std::sqrt((currPosition.x-prevPosition.x)*(currPosition.x-prevPosition.x) + (currPosition.y-prevPosition.y)*(currPosition.y-prevPosition.y))
+
+    double positionDiff=currPosition-prevPosition;
+    double timeDiff=currTime-prevTime;
+    
+    double velocity=positionDiff/timeDiff;
+
+    return velocity;
+    
+}
+
 //constructor
 Recorder::Recorder(
     std::function<void(double)> setVoltage,
