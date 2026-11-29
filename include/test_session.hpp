@@ -43,8 +43,8 @@ namespace session {
 
 // Where you place the robot at the start of a run (field frame, inches),
 // and which way it faces in IMU style: 0 = facing the 0-degree wall, clockwise positive.
-constexpr double kStartX = 39.575;
-constexpr double kStartY = -62.45;
+constexpr double kStartX = -(46.2-8.0625);
+constexpr double kStartY = (22.2-7.75);
 constexpr double kStartHeadingDeg = 0;
 
 // Vertical tracking wheel.
