@@ -20,9 +20,9 @@ private:
     std::vector<Sample> samples;
 
     //Methods
-    std::function<void(double voltage)> setVoltage; //in millivolts
-    std::function<double()> getVelocity;
-    std::function<FieldPoint()> getCurrentPosition;
+    void setVoltage(double voltage); //in millivolts
+    double getVelocity();
+    FieldPoint getCurrentPosition();
 
     int runCounter=0;
     uint32_t runStartMS=0;
