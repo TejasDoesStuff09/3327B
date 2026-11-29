@@ -20,7 +20,7 @@ private:
     std::vector<Sample> samples;
 
     //Methods
-    std::function<void(double)> setVoltage; //in millivolts
+    std::function<void(double voltage)> setVoltage; //in millivolts
     std::function<double()> getVelocity;
     std::function<FieldPoint()> getCurrentPosition;
 
