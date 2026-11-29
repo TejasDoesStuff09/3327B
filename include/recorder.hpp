@@ -41,11 +41,6 @@ private:
     void holdVoltage(int run, double voltage, double timeDuration);
 
 public:
-    Recorder(
-        std::function<void(double)> setVoltage,
-        std::function<double()> getVelocity,
-        std::function<FieldPoint()> getCurrentPosition
-    );
 
     //Records one sample
     void record(int run, double voltage);
