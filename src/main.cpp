@@ -33,8 +33,8 @@ pros::Rotation horizontal_wheel_1(8);
 lemlib::TrackingWheel vertical_1(&vertical_wheel_1,lemlib::Omniwheel::NEW_2,1);
 lemlib::TrackingWheel horizontal_1(&horizontal_wheel_1,lemlib::Omniwheel::NEW_2,-5.475);
 pros::Distance dist0(15);
-pros::Distance dist1(16);
-pros::Distance dist2(17);
+pros::Distance dist1(14);
+pros::Distance dist2(13);
 
 
 // odometry settings (no tracking wheels yet: drive motors + IMU only)

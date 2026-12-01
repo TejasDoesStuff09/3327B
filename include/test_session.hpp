@@ -44,11 +44,11 @@ namespace session {
 // Where you place the robot at the start of a run (field frame, inches),
 // and which way it faces in IMU style: 0 = facing the 0-degree wall, clockwise positive.
 constexpr double kStartX = -(46.2-8.0625);
-constexpr double kStartY = (22.2-7.75);
-constexpr double kStartHeadingDeg = 0;
+constexpr double kStartY = (9.6);
+constexpr double kStartHeadingDeg = 0.0;
 
 // Vertical tracking wheel.
-constexpr double kWheelDiameter = 2.15;    // inches    
+constexpr double kWheelDiameter = 2.01;    // inches
 constexpr double kWheelOffsetLeft = -1;   // inches left of robot center (negative if it is on the right)
 constexpr double kVertSign = -1.0;          // set to -1.0 if the wheel counts DOWN when the robot drives forward
 
@@ -58,9 +58,9 @@ constexpr double kVertSign = -1.0;          // set to -1.0 if the wheel counts D
 //   h = height above the floor in inches (needs to be 7 or more)
 struct SensorCfg { double a, b, alphaDeg, h; };
 inline const std::vector<SensorCfg> kSensorCfg = {
-    {  4.05, 6.25,  90, 9.75 },   // sensor 0  <-- REPLACE with your measurements
-    {  4.05, -6.25, -90.0, 9.75 }, 
-    {5.1,-4.8,0,9.75}  // sensor 1  <-- REPLACE (delete this line if you only have one)
+    {  4.05,  6.25,  90.0, 9.75 },   // sensor 0: left
+    {  4.05, -6.25, -90.0, 9.75 },   // sensor 1: right
+    {  5.1,  -4.8,    0.0, 9.75 }    // sensor 2: front
 };
 
 // Is there a center goal on the field you are testing on?
@@ -96,10 +96,21 @@ struct Row {
     int32_t vertCentideg;
     float cmdL, cmdR;
     float ex, ey, eHeading;
+    float ox, oy;
     uint8_t accepted;
 };
 inline std::vector<Row> rows_;
 inline bool recording_ = false;
+
+// odometry ONLY (no wall sensors), to compare against the EKF
+inline Pose odom_{0, 0, 0};
+
+// what each sensor did on its last update (shown on the brain screen)
+//   state 0 = no valid reading, 1 = no expected reading at our pose, 2 = rejected, 3 = used
+inline std::vector<SensorModel> models_;
+inline double dbgRaw_[kMaxSensors] = {0};
+inline double dbgExp_[kMaxSensors] = {0};
+inline int dbgState_[kMaxSensors] = {0};
 
 inline void init(pros::Imu& imu, pros::Rotation& vert, std::vector<pros::Distance*> sensors) {
     imu_ = &imu;
@@ -116,9 +127,12 @@ inline void init(pros::Imu& imu, pros::Rotation& vert, std::vector<pros::Distanc
         models.push_back({pos, constructFieldMap(kHasCenterGoal ? c.h : 9.0)});   // 9.0 = above the goal, walls only
     }
 
+    models_ = models;
+
     Pose start{kStartX, kStartY, headingToTheta(kStartHeadingDeg)};
+    odom_ = start;
     double posVar = 0.5 * 0.5;                                  // 0.5 in
-    double headVar = (2.0 * kPi / 180.0) * (2.0 * kPi / 180.0); // 2 degrees
+    double headVar = (1.0 * kPi / 180.0) * (1.0 * kPi / 180.0); // 2 degrees
     ekf_ = std::make_unique<Ekf>(start, diagonalMatrix3(posVar, posVar, headVar), models);
 
     lastWheelDeg_ = vert_->get_position() / 100.0;   // Rotation sensor reports centidegrees
@@ -141,13 +155,13 @@ inline void dumpRecording() {
     printf("\n=====CSV START=====\n");
     printf("ms,tag");
     for (size_t i = 0; i < kSensorCfg.size() && i < kMaxSensors; i++) printf(",s%d_mm", (int)i);
-    printf(",imu_heading_deg,imu_rotation_deg,vert_centideg,cmdL,cmdR,ekf_x,ekf_y,ekf_heading_deg,accepted\n");
+    printf(",imu_heading_deg,imu_rotation_deg,vert_centideg,cmdL,cmdR,ekf_x,ekf_y,ekf_heading_deg,odom_x,odom_y,accepted\n");
     for (const Row& r : rows_) {
         printf("%lu,%d", (unsigned long)r.ms, (int)r.tag);
         for (size_t i = 0; i < kSensorCfg.size() && i < kMaxSensors; i++) printf(",%d", (int)r.mm[i]);
-        printf(",%.2f,%.2f,%d,%.1f,%.1f,%.2f,%.2f,%.2f,%d\n",
+        printf(",%.2f,%.2f,%d,%.1f,%.1f,%.2f,%.2f,%.2f,%.2f,%.2f,%d\n",
                r.imuHeading, r.imuRotation, (int)r.vertCentideg,
-               r.cmdL, r.cmdR, r.ex, r.ey, r.eHeading, (int)r.accepted);
+               r.cmdL, r.cmdR, r.ex, r.ey, r.eHeading, r.ox, r.oy, (int)r.accepted);
         pros::delay(3);   // so the USB link does not drop lines
     }
     printf("=====CSV END (%d rows)=====\n", (int)rows_.size());
@@ -170,6 +184,7 @@ inline void tick(pros::Controller& ctrl, double cmdLeft, double cmdRight) {
     lastWheelDeg_ = wheelDeg;
     lastImuRot_ = imuRot;
     ekf_->predict({d, dTheta});
+    odom_ = predictPose(odom_, {d, dTheta});
 
     // ---- read the distance sensors; use them for an update every 5th loop (20 Hz) ----
     tickCount_++;
@@ -180,8 +195,23 @@ inline void tick(pros::Controller& ctrl, double cmdLeft, double cmdRight) {
     for (size_t i = 0; i < n && i < kMaxSensors; i++) {
         mm[i] = dist_[i]->get();
         bool valid = (mm[i] > 0 && mm[i] < 9000);   // the sensor says ~9999 when it sees nothing
-        if (doUpdate && valid) {
-            if (ekf_->update((int)i, mmToInches((double)mm[i]))) accepted |= (1 << i);
+        if (doUpdate) {
+            if (valid) {
+                double raw = mmToInches((double)mm[i]);
+                std::optional<double> expected = expectedDistance(ekf_->pose(), models_[i]);
+                dbgRaw_[i] = raw;
+                dbgExp_[i] = expected ? *expected : -1.0;
+                if (ekf_->update((int)i, raw)) {
+                    accepted |= (1 << i);
+                    dbgState_[i] = 3;
+                } else {
+                    dbgState_[i] = expected ? 2 : 1;
+                }
+            } else {
+                dbgRaw_[i] = -1.0;
+                dbgExp_[i] = -1.0;
+                dbgState_[i] = 0;
+            }
         }
     }
 
@@ -202,6 +232,8 @@ inline void tick(pros::Controller& ctrl, double cmdLeft, double cmdRight) {
         r.ex = (float)p.x;
         r.ey = (float)p.y;
         r.eHeading = (float)thetaToHeading(p.theta);
+        r.ox = (float)odom_.x;
+        r.oy = (float)odom_.y;
         r.accepted = (uint8_t)accepted;
         rows_.push_back(r);
     }
@@ -210,8 +242,12 @@ inline void tick(pros::Controller& ctrl, double cmdLeft, double cmdRight) {
     if (tickCount_ % 10 == 0) {
         pros::lcd::print(0, "EKF x %.1f y %.1f", p.x, p.y);
         pros::lcd::print(1, "EKF heading %.1f  IMU %.1f", thetaToHeading(p.theta), imu_->get_heading());
-        pros::lcd::print(2, "pos sigma %.2f in", std::sqrt(P.m[0][0] + P.m[1][1]));
+        pros::lcd::print(2, "sig %.2f  odom-only %.1f %.1f", std::sqrt(P.m[0][0] + P.m[1][1]), odom_.x, odom_.y);
         pros::lcd::print(3, "tag %d   REC %s   rows %d", tag_, recording_ ? "ON" : "off", (int)rows_.size());
+        const char* const stateNames[] = {"no read", "no expect", "REJECTED", "ok"};
+        for (size_t i = 0; i < n && i < 4; i++) {
+            pros::lcd::print(4 + (int)i, "s%d raw %.1f exp %.1f %s", (int)i, dbgRaw_[i], dbgExp_[i], stateNames[dbgState_[i]]);
+        }
     }
 }
 
