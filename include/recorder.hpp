@@ -1,7 +1,6 @@
 #pragma once
 
 #include <vector>
-#include <functional>
 #include <string>
 #include <cstdint>
 
@@ -20,9 +19,9 @@ private:
     std::vector<Sample> samples;
 
     //Methods
-    std::function<void(double)> setVoltage;
-    std::function<double()> getVelocity;
-    std::function<FieldPoint()> getCurrentPosition;
+    void setVoltage(double voltage); //in millivolts
+    double getVelocity();
+    FieldPoint getCurrentPosition();
 
     int runCounter=0;
     uint32_t runStartMS=0;
@@ -41,11 +40,6 @@ private:
     void holdVoltage(int run, double voltage, double timeDuration);
 
 public:
-    Recorder(
-        std::function<void(double)> setVoltage,
-        std::function<double()> getVelocity,
-        std::function<FieldPoint()> getCurrentPosition
-    );
 
     //Records one sample
     void record(int run, double voltage);

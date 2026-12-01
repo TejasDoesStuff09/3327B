@@ -1,21 +1,50 @@
+#include "lemlib/api.hpp"
+
 #include "recorder.hpp"
 #include "pros/rtos.hpp"
 #include <cstdio>
 #include <cmath>
 #include <cstdint>
 
+extern pros::MotorGroup left_motor_group;
+extern pros::MotorGroup right_motor_group;
+extern lemlib::Chassis chassis;
+
 //sampling interval=10 milliseconds
 constexpr int SAMPLE_INTERVAL_MS=10;
 
-//constructor
-Recorder::Recorder(
-    std::function<void(double)> setVoltage,
-    std::function<double()> getVelocity,
-    std::function<FieldPoint()> getCurrentPosition
-) {
-    this->setVoltage=setVoltage;
-    this->getVelocity=getVelocity;
-    this->getCurrentPosition=getCurrentPosition;
+void Recorder::setVoltage(double voltage){ //in millivolts
+    left_motor_group.move_voltage(voltage);
+    right_motor_group.move_voltage(voltage);
+}
+
+FieldPoint Recorder::getCurrentPosition(){
+
+    lemlib::Pose pose=chassis.getPose();
+    
+    return FieldPoint{
+        pose.x,pose.y,pose.theta
+    };
+}
+
+double Recorder::getVelocity(){
+    static FieldPoint prevPosition=getCurrentPosition();
+    static uint32_t prevTime=pros::millis();
+
+    FieldPoint currPosition=getCurrentPosition();
+    uint32_t currTime=pros::millis();
+
+    double distance=std::sqrt((currPosition.x-prevPosition.x)*(currPosition.x-prevPosition.x) + (currPosition.y-prevPosition.y)*(currPosition.y-prevPosition.y));
+
+    double timeDiff=(currTime-prevTime)/1000.0; //to get it in seconds
+
+    double velocity= (timeDiff>0) ? distance / timeDiff : 0.0; //gives magnitude only
+
+    prevPosition=currPosition;
+    prevTime=currTime;
+
+    return velocity;
+    
 }
 
 //record one sample
