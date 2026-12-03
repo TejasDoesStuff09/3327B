@@ -3,7 +3,9 @@
 #include "snapper.hpp"
 #include "recorder.hpp"
 #include "ekf.hpp"
+#include "localizer.hpp"
 #include "test_session.hpp"
+#include "Motions.hpp"
 
 // TODO: fill in ports, dimensions and PID values below.
 // Negative port numbers reverse that motor.
@@ -12,7 +14,7 @@
 pros::Controller controller(pros::E_CONTROLLER_MASTER);
 
 // motor groups
-pros::MotorGroup left_motor_group({10,9}, pros::MotorGears::green);  // TODO: left ports
+pros::MotorGroup left_motor_group({-10,-9}, pros::MotorGears::green);  // TODO: left ports
 pros::MotorGroup right_motor_group({1,2}, pros::MotorGears::green); // TODO: right ports
 
 // drivetrain settings
@@ -23,7 +25,7 @@ lemlib::Drivetrain drivetrain(&left_motor_group,
                               0,                      // TODO: drivetrain rpm
                               2                       // horizontal drift (LemLib default; tune later)
 );
-
+Motions motions(left_motor_group,right_motor_group);
 // inertial sensor
 pros::Imu imu(6); // TODO: IMU port
 
@@ -120,14 +122,37 @@ SensorPos dSensor3 {
 // //running each test twice
 // recorder.runAllTests(2,true);
 
+// true  (Option B): LemLib's own odometry is switched off. It only starts when chassis.calibrate() runs,
+//                   so we skip that, and chassis.getPose() is just whatever the EKF last gave it.
+// false (Option A): chassis.calibrate() runs and LemLib's odometry keeps running,
+//                   the EKF pose just overwrites it every 10 ms.
+constexpr bool kDisableLemlibOdom = true;
+
+// where the robot starts for now (field frame, inches; heading is IMU style: 0 = facing the 0-degree wall, clockwise positive)
+constexpr double kStartX = -(46.2 - 8.0625);
+constexpr double kStartY = 9.6;
+constexpr double kStartHeadingDeg = 0.0;
+
+// localizer calls this with the EKF pose after every update and we hand it to LemLib.
+// LemLib's setPose wants heading in degrees, clockwise from +y (same as the IMU), so convert from our theta.
+void feedLemlib(const Pose& p) {
+    chassis.setPose(p.x, p.y, thetaToHeading(p.theta));
+}
+
 /**
  * Runs initialization code. This occurs as soon as the program is started.
  * All other competition modes are blocked by initialize.
  */
 void initialize() {
-    pros::lcd::initialize();
-    chassis.calibrate();                 // or imu.reset(true); wait until it finishes
-    session::init(imu, vertical_wheel_1, {&dist0, &dist1, &dist2});
+    // no pros::lcd::initialize(): printing through LVGL froze the program (lv_inv_area assert), we use pros::screen instead
+    if (kDisableLemlibOdom) {
+        imu.reset(true);   // blocks until the IMU is calibrated (chassis.calibrate() would do this AND start LemLib's odometry)
+    } else {
+        chassis.calibrate();
+    }
+    test_session::init(left_motor_group, right_motor_group);   // before localizer::init, so no step is missed by the recording
+    localizer::setPoseListener(feedLemlib);
+    localizer::init(imu, vertical_wheel_1, {&dist0, &dist1, &dist2}, kStartX, kStartY, kStartHeadingDeg);
 }
 
 /**
@@ -147,25 +172,52 @@ void competition_initialize() {}
  */
 void autonomous() {
 	// TODO: autonomous routines
+    Pose p = localizer::pose();
+    motions.straightDriveTo(p.x + 24*std::cos(p.theta), p.y + 24*std::sin(p.theta),
+                            40, 60, 4000, 1.0);   // 24 in straight ahead
 }
 
 /**
  * Runs the operator control code (driver control).
  */
 void opcontrol() {
+	bool linearTestDrive = false;   // see the RIGHT arrow below
 	while (true) {
 		// get joystick positions
 		int leftY = controller.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y);
 		int rightX = controller.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_X);
 
-		// arcade drive
-		chassis.arcade(-1*rightX, -1*leftY);
+		// RIGHT arrow toggles the test drive (for the kS/kV/kA logs): same stick mapping as the arcade call below,
+		// but straight to the motors with no drive curve, so stick = voltage (127 = 12 V) and the log is clean.
+		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_RIGHT)) {
+			linearTestDrive = !linearTestDrive;
+			controller.rumble(linearTestDrive ? "-" : ".");   // long buzz = test drive on, short = off
+		}
+		pros::screen::print(pros::E_TEXT_MEDIUM, 8, "drive: %s          ", linearTestDrive ? "LINEAR TEST" : "normal");
+
+		if (linearTestDrive) {
+			// same inputs as chassis.arcade(throttle, turn) below, minus the drive curve
+			int throttle = leftY;
+			int turn = rightX;
+			int leftPower = throttle + turn;
+			int rightPower = throttle - turn;
+			int biggest = std::max(std::abs(leftPower), std::abs(rightPower));
+			if (biggest > 127) {   // scale both down together so the turn ratio is kept
+				leftPower = leftPower * 127 / biggest;
+				rightPower = rightPower * 127 / biggest;
+			}
+			left_motor_group.move(leftPower);
+			right_motor_group.move(rightPower);
+		} else {
+			// arcade drive
+			chassis.arcade(leftY, rightX);
+		}
 
 		
-        session::tick(controller, leftY, rightX);
+        test_session::setCommands(leftY, rightX);   // only used for the recording
+        test_session::debugTick(controller);        // buttons + brain screen
 
 		//printing is here
-		pros::lcd::print(0, "Robot is running");
 
 		//pros::lcd::print(0, "Robot is running");
 		
