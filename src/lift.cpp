@@ -38,3 +38,39 @@ void Lift::moveInches(double inches, int velocity) {
 
     motors->move_absolute(targetMotorDegrees, velocity); //pros control loop
 }
+
+// ---- stacking presets ----
+
+void Lift::setSteps(LiftSteps newSteps) { steps = newSteps; }
+
+double Lift::levelHeight(int level) const {
+    if (level <= 0) return 0.0;
+    return steps.baseline + (level - 1) * steps.step;
+}
+
+void Lift::stepUp(int velocity) {
+    const double next = levelHeight(currentLevel + 1);
+    // only count the press if the lift can actually get there, otherwise R2 would feel "stuck" afterwards
+    if (next > steps.maxRise || next <= levelHeight(currentLevel)) return;
+    currentLevel++;
+    moveToHeight(levelHeight(currentLevel), velocity);
+}
+
+void Lift::stepDown(int velocity) {
+    if (currentLevel <= 0) return;
+    currentLevel--;
+    moveToHeight(levelHeight(currentLevel), velocity);
+}
+
+void Lift::moveToHeight(double rise, int velocity) {
+    const double reach = 2.0 * settings.armLength;
+    if (reach <= 0) return; // not measured yet
+
+    // height of the claw when the motors read zero, then add how far we want to rise from there
+    const double bottomHeight = reach * std::sin(settings.startingAngle * degToRad);
+    const double targetSin = std::clamp((bottomHeight + rise) / reach, -1.0, 1.0);
+    const double targetAngle = std::asin(targetSin) * radToDeg;
+    const double targetMotorDegrees = (targetAngle - settings.startingAngle) / settings.gearRatio;
+
+    motors->move_absolute(targetMotorDegrees, velocity); //pros control loop
+}

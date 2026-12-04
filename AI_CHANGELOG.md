@@ -82,3 +82,37 @@ Labels: [MINE] = Tele wrote it, [AI] = Claude wrote it, [TOGETHER] = both.
 - `include/test_session.hpp`, `src/test_session.cpp`, `src/motions.cpp` [AI]
   Moved the brain screen printing into `test_session::printScreen()` (debugTick calls it) and called it from the
   motion's debug block; added EKF pose, uncertainty and per-sensor columns to the motion's terminal printout.
+- `include/lift.hpp`, `src/lift.cpp`, `src/main.cpp` [AI]
+  Stacking presets for the lift: `setSteps`, `stepUp`, `stepDown`, `level`, `moveToHeight`; R1/R2 in opcontrol.
+  Disabled (`kHasLift = false`) until the lift is measured; all lift numbers in main.cpp are placeholders.
+  The existing `Lift` class and `moveInches` were not changed.
+- `include/motion_tests.hpp`, `src/motion_tests.cpp`, `src/main.cpp` [AI]
+  Motion test routine on the LEFT arrow: drives a 24 x 24 in rectangle (LemLib turnToPoint + Tele's straightDriveTo),
+  then UP runs forward-and-back drives of 12/24/36/50 in and reports the error; LEFT exits.
+- `src/main.cpp` [AI]
+  At Tele's request, the motion test now runs from `autonomous()` (replacing the single 24 in drive); removed the
+  LEFT-arrow trigger from opcontrol.
+- `src/main.cpp` [TOGETHER]
+  Entered Tele's lift measurements: ports 20 / 11 (signs unverified), red cartridge, arms 12.5 and 13 in, gears 60:12
+  (entered as 12/60, to be verified), rest angle -45 deg, held piece 1.875 in, stack step 9.75 in. Lift still disabled.
+- `src/main.cpp` [AI]
+  Tele confirmed the lift gearing (motor -> 12T -> 60T arm pivot), so 12/60 stands. Set kHasLift = true for the first
+  test, with kMaxRise still 3.0 in. Motor signs still unverified.
+  kMaxRise raised to 12.0 for testing (levels 1 and 2).
+- `src/main.cpp` [AI] TEMPORARY lift diagnostics on brain lines 11-12 (target, actual degrees and current per motor).
+- `src/main.cpp` [AI] Set lift motor encoder units to degrees explicitly (they were never specified). Suspected cause of the lift moving too little; not yet confirmed on the robot.
+- `src/main.cpp` [AI]
+  Lift confirmed working by Tele after the encoder-units fix; removed the temporary lift readout.
+  `autonomous()` is now a LemLib turn-tuning test (`turnTest`: +90 deg and back; prints time, overshoot, final error).
+- `src/main.cpp` [AI]
+  Lift confirmed working by Tele after the encoder-units fix; removed the temporary lift readout.
+  `autonomous()` is now a LemLib turn-tuning test (`turnTest`: +90 deg and back; prints time, overshoot, final error).
+- `src/main.cpp` [AI] Turn tuning: first run gave overshoot 2.8 deg, final -1.7 deg at kP 2 / kD 10. Raised angular kD to 13; results moved to brain lines 9-10.
+- Turn tuning result (measured by Tele) at kP 2 / kD 13: overshoot 0.5 and 1.1 deg, final error 0.2 deg both directions. Kept.
+- `src/main.cpp`, `src/motion_tests.cpp`, `include/motion_tests.hpp` [AI] `autonomous()` now drives the 24 in square once (`runSquareTest`) and then raises the lift 18 in.
+
+## 2026-12-04
+
+- `src/main.cpp` [AI]
+  Lift `kMaxRise` 12 -> 41 in (levels 1-5). Added a claw pneumatic: a separate task toggles it on L1.
+  The solenoid port ('A') is a placeholder.
